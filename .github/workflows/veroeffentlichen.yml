@@ -1,0 +1,29 @@
+# Veröffentlicht ein Setup: Ein Push auf einen Zweig upload/<tag> enthält
+# teil_*.bin (zerlegtes Setup), name.txt (Dateiname), notizen.md (Änderungen).
+# Der Workflow setzt das Setup zusammen, legt das Release <tag> an und löscht den Zweig wieder.
+name: Veroeffentlichen
+on:
+  push:
+    branches: ["upload/**"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup zusammensetzen und Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME#upload/}"
+          NAME="$(cat name.txt)"
+          cat teil_*.bin > "$NAME"
+          sha256sum "$NAME"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$NAME" --clobber
+          else
+            gh release create "$TAG" "$NAME" --title "Ants Garten – Nest ${TAG#v}" --notes-file notizen.md --target main
+          fi
+      - name: Upload-Zweig entfernen
+        run: git push origin --delete "$GITHUB_REF_NAME"
